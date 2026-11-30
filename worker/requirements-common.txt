@@ -15,3 +15,16 @@ typing_extensions==4.16.0
 urllib3==2.7.0
 numpy==1.26.4
 demucs==4.1.0
+
+# Sheet-music transcription. basic-pitch itself is installed separately with
+# --no-deps (see Dockerfile): its metadata demands tensorflow<2.15.1 on Python
+# 3.11+, which has no Python 3.12 wheels. These are its real runtime imports,
+# and onnxruntime runs the ONNX model that ships inside the basic-pitch wheel.
+onnxruntime==1.32.0
+librosa==0.11.0
+pretty_midi==0.2.11.post0
+mir_eval==0.8.2
+resampy==0.4.2
+# resampy 0.4.2 imports pkg_resources, which setuptools 81+ no longer ships.
+setuptools==80.9.0
+music21==10.5.2

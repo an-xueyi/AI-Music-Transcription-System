@@ -24,6 +24,11 @@ COPY requirements*.txt ./
 
 RUN pip install --no-cache-dir -r requirements.txt
 
+# --no-deps skips basic-pitch's TensorFlow requirement, which cannot install on
+# Python 3.12. Its runtime dependencies come from requirements-common.txt and
+# it selects the bundled ONNX model because onnxruntime is the only runtime present.
+RUN pip install --no-cache-dir --no-deps basic-pitch==0.4.0
+
 # Create a service account that cannot administer the container operating
 # system. A compromised audio decoder or model process therefore receives the
 # worker's limited permissions instead of root privileges.
@@ -32,11 +37,19 @@ RUN groupadd --system audio-worker \
     --gid audio-worker \
     --create-home \
     --home-dir /home/audio-worker \
-    audio-worker
+    audio-worker \
+    # Pre-create ~/.cache as the service account. Otherwise Docker creates it as
+    # root when mounting the model volume at ~/.cache/torch, and numba cannot
+    # create its cache directory beside it.
+    && install -d -o audio-worker -g audio-worker \
+    /home/audio-worker/.cache /home/audio-worker/.cache/numba
 
 # HOME tells PyTorch and Demucs where this account's persistent model cache
 # lives. Docker Compose mounts the named cache volume at the same directory.
 ENV HOME=/home/audio-worker
+# librosa (used by Basic Pitch) caches numba-compiled functions. The default
+# location is beside its source in site-packages, which this account cannot write.
+ENV NUMBA_CACHE_DIR=/home/audio-worker/.cache/numba
 
 # The service account owns application files so Python can read them without
 # granting it permission to modify system packages or operating-system files.
