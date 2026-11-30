@@ -5,6 +5,7 @@ import { createActiveJobLimitMessage } from "../config/jobs.js";
 import { logger } from "../observability/logger.js";
 import {
   createResultDownloadUrls,
+  createTranscriptionDownloadUrls,
   UploadValidationError,
   verifyOwnedAudioUpload,
 } from "../services/audioStorage.js";
@@ -185,6 +186,10 @@ router.get("/:id/downloads", async (req, res) => {
   // The database stores stable private object keys, not long-lived public URLs.
   // Fresh temporary download URLs are created only when the owner requests them.
   const downloadUrls = await createResultDownloadUrls(job.result_object_keys);
+  // Jobs completed before the transcription stage existed have no results.
+  const transcriptions = await createTranscriptionDownloadUrls(
+    job.transcription_results ?? {},
+  );
 
   // Log only job identity and count. Signed URLs contain credentials and must
   // never be written to logs, even though they expire after five minutes.
@@ -196,6 +201,7 @@ router.get("/:id/downloads", async (req, res) => {
   res.json({
     jobId: job.id,
     downloadUrls,
+    transcriptions,
     expiresInSeconds: 60 * 5,
   });
 });

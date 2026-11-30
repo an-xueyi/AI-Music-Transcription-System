@@ -4,6 +4,14 @@ import { maxActiveJobsPerOwner } from "../config/jobs.js";
 import { resultRetentionHours } from "../config/retention.js";
 import { jobCreatedTopic, jobStatusTopic } from "../kafka/topics.js";
 
+// One pitched stem's sheet-music output. A null key means that file was not
+// produced; error explains why (MusicXML failures still keep the MIDI key).
+export type TranscriptionResult = {
+  midi: string | null;
+  musicxml: string | null;
+  error: string | null;
+};
+
 // JobRecord describes one row returned from the jobs table. Snake_case names
 // intentionally match PostgreSQL column names exactly.
 export type JobRecord = {
@@ -13,6 +21,9 @@ export type JobRecord = {
   status: string;
   progress: number;
   result_object_keys: Record<string, string> | null;
+  // Latest worker stage; only meaningful while the job is active.
+  processing_stage: "SEPARATION" | "TRANSCRIPTION" | null;
+  transcription_results: Record<string, TranscriptionResult> | null;
   error_message: string | null;
   storage_expires_at: Date | null;
   storage_deleted_at: Date | null;
@@ -22,8 +33,8 @@ export type JobRecord = {
 
 // Reusing this list keeps SELECT and RETURNING results consistent across methods.
 const jobColumns = `id, original_file_name, input_object_key, status, progress,
-  result_object_keys, error_message, storage_expires_at, storage_deleted_at,
-  created_at, updated_at`;
+  result_object_keys, processing_stage, transcription_results, error_message,
+  storage_expires_at, storage_deleted_at, created_at, updated_at`;
 
 // Limit one history response so a long-lived browser session cannot make the API
 // load and serialize an unlimited number of old jobs in a single request.

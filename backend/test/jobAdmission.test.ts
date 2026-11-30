@@ -41,6 +41,8 @@ function createJobRecord(overrides: Partial<JobRecord> = {}): JobRecord {
     status: "PENDING",
     progress: 0,
     result_object_keys: null,
+    processing_stage: null,
+    transcription_results: null,
     error_message: null,
     storage_expires_at: null,
     storage_deleted_at: null,

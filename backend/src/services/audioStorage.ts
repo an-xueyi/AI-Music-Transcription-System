@@ -6,6 +6,7 @@ import {
   maxUploadBytes,
 } from "../config/upload.js";
 import { bucketName, s3Client, s3PublicClient } from "../storage/s3.js";
+import type { TranscriptionResult } from "./jobService.js";
 
 // This expected error class allows routes to distinguish invalid user uploads
 // from unexpected programming or infrastructure errors.
@@ -78,4 +79,30 @@ export async function createResultDownloadUrls(
   }
 
   return downloadUrls;
+}
+
+export async function createTranscriptionDownloadUrls(
+  transcriptionResults: Record<string, TranscriptionResult>,
+) {
+  // { piano: { midi: url, musicxml: url, error } }; a file that was not produced
+  // has no URL, and its stem's error tells the user why.
+  const transcriptions: Record<
+    string,
+    { midi?: string; musicxml?: string; error: string | null }
+  > = {};
+
+  for (const [stemName, { midi, musicxml, error }] of Object.entries(
+    transcriptionResults,
+  )) {
+    const objectKeys: Record<string, string> = {};
+    if (midi) objectKeys.midi = midi;
+    if (musicxml) objectKeys.musicxml = musicxml;
+
+    transcriptions[stemName] = {
+      ...(await createResultDownloadUrls(objectKeys)),
+      error,
+    };
+  }
+
+  return transcriptions;
 }
