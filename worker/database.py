@@ -174,6 +174,8 @@ def update_job_status(
     progress: int,
     result_keys: dict | None = None,
     error_message: str | None = None,
+    stage: str | None = None,
+    transcription_results: dict | None = None,
 ) -> None:
     """
     Update progress only when this worker still owns the job.
@@ -188,6 +190,11 @@ def update_job_status(
     serialized_result_keys = (
         json.dumps(result_keys) if result_keys is not None else None
     )
+    serialized_transcription_results = (
+        json.dumps(transcription_results)
+        if transcription_results is not None
+        else None
+    )
 
     with psycopg.connect(require_database_url()) as connection:
         with connection.cursor() as cursor:
@@ -199,6 +206,11 @@ def update_job_status(
                 SET status = %s,
                     progress = %s,
                     result_object_keys = COALESCE(%s::jsonb, result_object_keys),
+                    transcription_results = COALESCE(
+                      %s::jsonb,
+                      transcription_results
+                    ),
+                    processing_stage = COALESCE(%s, processing_stage),
                     error_message = %s,
                     storage_expires_at = CASE
                       WHEN %s IN ('COMPLETED', 'FAILED') THEN COALESCE(
@@ -223,6 +235,8 @@ def update_job_status(
                     status,
                     progress,
                     serialized_result_keys,
+                    serialized_transcription_results,
+                    stage,
                     error_message,
                     status,
                     RESULT_RETENTION_HOURS,

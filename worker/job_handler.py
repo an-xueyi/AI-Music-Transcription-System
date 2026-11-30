@@ -92,8 +92,9 @@ def _run_attempts(job: dict) -> None:
                 maxAttempts=MAX_PROCESSING_ATTEMPTS,
                 recordedAttempt=recorded_attempt,
             )
-            # Successful processing returns permanent private storage keys by stem.
-            result_keys = process_audio_job(
+            # Successful processing returns permanent private storage keys by
+            # stem, plus MIDI/MusicXML keys and errors by pitched stem.
+            result_keys, transcription_results = process_audio_job(
                 job_id,
                 job["inputObjectKey"],
                 job_workspace,
@@ -106,6 +107,7 @@ def _run_attempts(job: dict) -> None:
                 "COMPLETED",
                 100,
                 result_keys,
+                transcription_results=transcription_results,
             )
             log_info(
                 "job_completed",

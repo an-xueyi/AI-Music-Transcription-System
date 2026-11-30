@@ -70,6 +70,24 @@ def upload_mock_results(job_id: str, input_path: Path) -> dict:
     return result_keys
 
 
+def upload_result_file(job_id: str, local_path: Path, content_type: str) -> str:
+    """Upload one generated file under the job's result prefix and return its key."""
+    object_key = f"results/{job_id}/{local_path.name}"
+    s3_client.upload_file(
+        str(local_path),
+        require_bucket(),
+        object_key,
+        # Browsers ignore the link's download attribute for cross-origin storage
+        # URLs and would display MusicXML as text; attachment makes them save it.
+        # Audio players ignore this header, so stem playback is unaffected.
+        ExtraArgs={
+            "ContentType": content_type,
+            "ContentDisposition": f'attachment; filename="{local_path.name}"',
+        },
+    )
+    return object_key
+
+
 def upload_demucs_results(
     job_id: str,
     separated_dir: Path,
@@ -89,19 +107,12 @@ def upload_demucs_results(
 
     for index, stem_path in enumerate(stem_paths, start=1):
         # pathlib stem removes the .wav suffix, yielding names such as vocals.
-        stem_name = stem_path.stem
-        object_key = f"results/{job_id}/{stem_name}.wav"
-
-        # upload_file handles reading the local file and can use multipart upload
-        # for larger outputs. ContentType tells browsers that the result is WAV.
-        s3_client.upload_file(
-            str(stem_path),
-            require_bucket(),
-            object_key,
-            ExtraArgs={"ContentType": "audio/wav"},
+        # upload_file can use multipart upload for larger outputs.
+        result_keys[stem_path.stem] = upload_result_file(
+            job_id,
+            stem_path,
+            "audio/wav",
         )
-
-        result_keys[stem_name] = object_key
 
         # The callback is optional so storage can be reused without progress reporting.
         if on_stem_uploaded is not None:

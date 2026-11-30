@@ -1,5 +1,6 @@
 """Test worker SQL decisions without connecting to PostgreSQL."""
 
+import json
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -39,6 +40,9 @@ class WorkerDatabaseTest(unittest.TestCase):
                 "COMPLETED",
                 100,
                 {"vocals": "results/job/vocals.wav"},
+                transcription_results={
+                    "vocals": {"midi": "results/job/vocals.mid", "musicxml": None, "error": "x"},
+                },
             )
 
         # The first execute call is the job UPDATE. A second call inserts the
@@ -47,8 +51,13 @@ class WorkerDatabaseTest(unittest.TestCase):
 
         self.assertIn("storage_expires_at = CASE", update_sql)
         self.assertIn("INTERVAL '1 hour'", update_sql)
-        self.assertEqual(update_parameters[4], "COMPLETED")
-        self.assertEqual(update_parameters[5], RESULT_RETENTION_HOURS)
+        # Transcription results are stored atomically with the COMPLETED status.
+        self.assertEqual(
+            json.loads(update_parameters[3])["vocals"]["midi"],
+            "results/job/vocals.mid",
+        )
+        self.assertEqual(update_parameters[6], "COMPLETED")
+        self.assertEqual(update_parameters[7], RESULT_RETENTION_HOURS)
         self.assertEqual(update_parameters[-2], "11111111-1111-4111-8111-111111111111")
         self.assertEqual(update_parameters[-1], "worker-test")
 
@@ -62,6 +71,7 @@ class WorkerDatabaseTest(unittest.TestCase):
                 "worker-test",
                 "PROCESSING",
                 40,
+                stage="TRANSCRIPTION",
             )
 
         update_sql, update_parameters = cursor.execute.call_args_list[0].args
@@ -69,7 +79,8 @@ class WorkerDatabaseTest(unittest.TestCase):
         # This proves the active status reaches the SQL CASE expression. The CASE
         # matches only COMPLETED/FAILED, so PROCESSING preserves its current value.
         self.assertIn("WHEN %s IN ('COMPLETED', 'FAILED')", update_sql)
-        self.assertEqual(update_parameters[4], "PROCESSING")
+        self.assertEqual(update_parameters[4], "TRANSCRIPTION")
+        self.assertEqual(update_parameters[6], "PROCESSING")
 
 
 if __name__ == "__main__":

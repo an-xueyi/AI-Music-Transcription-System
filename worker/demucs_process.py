@@ -141,13 +141,13 @@ def run_demucs(
         event = json.loads(line.removeprefix(EVENT_PREFIX))
 
         if event["type"] == "separation_progress":
-            # Map Demucs's 0-to-1 value onto application progress 25-to-84. min
+            # Map Demucs's 0-to-1 value onto application progress 25-to-64. min
             # prevents rounding or unexpected input from exceeding this stage.
-            progress = min(84, 25 + round(float(event["value"]) * 59))
+            progress = min(64, 25 + round(float(event["value"]) * 39))
         elif event["type"] == "stem_saved":
-            # Saving all stems occupies application progress 85-to-92.
-            progress = 85 + round(
-                (int(event["completed"]) / int(event["total"])) * 7
+            # Saving all stems occupies application progress 65-to-70.
+            progress = 65 + round(
+                (int(event["completed"]) / int(event["total"])) * 5
             )
         else:
             # Ignore future or unknown event types that this parent does not handle.
