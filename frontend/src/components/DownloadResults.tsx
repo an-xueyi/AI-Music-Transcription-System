@@ -1,12 +1,18 @@
 /* Keep completed stems on the page as playable audio with optional downloads. */
+import type { TranscriptionDownloads } from "../types";
 import { formatStemName, orderStemEntries } from "../utils/stems";
 
 type DownloadResultsProps = {
   // The object may contain different names when a different Demucs model is used.
   downloadUrls: Record<string, string>;
+  // Sheet music per pitched stem; drums and pre-transcription jobs have none.
+  transcriptions: TranscriptionDownloads;
 };
 
-export function DownloadResults({ downloadUrls }: DownloadResultsProps) {
+export function DownloadResults({
+  downloadUrls,
+  transcriptions,
+}: DownloadResultsProps) {
   // Present familiar musical stems first instead of relying on object or upload
   // order. Unknown stems still appear afterward, so another model remains usable.
   const orderedStems = orderStemEntries(downloadUrls);
@@ -22,6 +28,7 @@ export function DownloadResults({ downloadUrls }: DownloadResultsProps) {
           // Storage uses lowercase machine names; the interface displays labels
           // such as "Vocals" and "Piano" for people reading the page.
           const displayName = formatStemName(stemName);
+          const sheetMusic = transcriptions[stemName];
 
           return (
             <li className="stem-result" key={stemName}>
@@ -45,6 +52,34 @@ export function DownloadResults({ downloadUrls }: DownloadResultsProps) {
                 {/* This fallback is visible only in a browser without audio support. */}
                 <a href={url}>Download {displayName}</a>
               </audio>
+
+              {sheetMusic && (
+                <p className="stem-sheet-music">
+                  {sheetMusic.midi && (
+                    <a
+                      className="stem-download-link"
+                      href={sheetMusic.midi}
+                      download={`${stemName}.mid`}
+                    >
+                      Download MIDI
+                    </a>
+                  )}
+                  {sheetMusic.musicxml && (
+                    <a
+                      className="stem-download-link"
+                      href={sheetMusic.musicxml}
+                      download={`${stemName}.musicxml`}
+                    >
+                      Download MusicXML
+                    </a>
+                  )}
+                  {sheetMusic.error && (
+                    <span className="stem-transcription-error">
+                      {sheetMusic.error}
+                    </span>
+                  )}
+                </p>
+              )}
             </li>
           );
         })}

@@ -147,7 +147,7 @@ export async function cancelProcessingJob(jobId: string): Promise<Job> {
 
 export async function fetchDownloadUrls(
   jobId: string,
-): Promise<Record<string, string>> {
+): Promise<DownloadUrlsResponse> {
   // Download links are requested only after completion because each link is
   // short-lived and should be generated as late as possible.
   const response = await fetch(`${API_BASE_URL}/api/jobs/${jobId}/downloads`, {
@@ -162,8 +162,7 @@ export async function fetchDownloadUrls(
 
   // `as` tells TypeScript how this parsed JSON should be treated. It does not
   // alter the response or perform runtime validation.
-  const data = (await response.json()) as DownloadUrlsResponse;
-  return data.downloadUrls;
+  return (await response.json()) as DownloadUrlsResponse;
 }
 
 export async function fetchJob(jobId: string): Promise<Job> {

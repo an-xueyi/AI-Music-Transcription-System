@@ -52,6 +52,14 @@ export function JobDetails({ isCancelling, job, onCancel }: JobDetailsProps) {
         <p>
           <strong>Progress:</strong> {job.progress}%
         </p>
+        {job.status === "PROCESSING" && job.processing_stage && (
+          <p>
+            <strong>Stage:</strong>{" "}
+            {job.processing_stage === "TRANSCRIPTION"
+              ? "Transcribing stems to sheet music"
+              : "Separating stems"}
+          </p>
+        )}
         {/* Native <progress> provides accessible percentage semantics. */}
         <progress className="job-progress" max="100" value={job.progress}>
           {job.progress}%

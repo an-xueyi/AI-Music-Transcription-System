@@ -38,7 +38,7 @@ export function useAudioProcessing() {
     upsertHistoryJob,
   } = useJobHistory();
 
-  const { clearSelectedJob, downloadUrls, job, selectJob } = useSelectedJob({
+  const { clearSelectedJob, downloads, job, selectJob } = useSelectedJob({
     onStatusMessage: setMessage,
     upsertHistoryJob,
   });
@@ -256,7 +256,7 @@ export function useAudioProcessing() {
     changePassword,
     currentUser: authentication.currentUser,
     deleteAccount,
-    downloadUrls,
+    downloads,
     isAuthenticating: authentication.isAuthenticating,
     isCancelling,
     isJobHistoryLoading,

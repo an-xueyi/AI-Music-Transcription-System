@@ -246,6 +246,18 @@ h2 {
   font-weight: 700;
 }
 
+.stem-sheet-music {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 10px 0 0;
+}
+
+.stem-transcription-error {
+  color: #b45309;
+  font-size: 14px;
+}
+
 .stem-audio-player {
   display: block;
   width: 100%;

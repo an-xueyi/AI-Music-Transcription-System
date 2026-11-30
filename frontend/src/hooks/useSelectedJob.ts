@@ -5,7 +5,7 @@
  */
 import { useCallback, useRef, useState } from "react";
 import { fetchDownloadUrls } from "../api/audioProcessing";
-import type { Job } from "../types";
+import type { DownloadUrlsResponse, Job } from "../types";
 import { haveJobResultsExpired, isActiveJob } from "../utils/jobs";
 import { useJobWebSocket } from "./useJobWebSocket";
 
@@ -22,10 +22,9 @@ export function useSelectedJob({
   const [job, setJob] = useState<Job | null>(null);
 
   // URLs are separate from Job because they expire and are generated on demand.
-  const [downloadUrls, setDownloadUrls] = useState<Record<
-    string,
-    string
-  > | null>(null);
+  const [downloads, setDownloads] = useState<DownloadUrlsResponse | null>(
+    null,
+  );
 
   // A ref updates synchronously without waiting for a React render. Async download
   // requests compare against it before writing results to the current screen.
@@ -47,8 +46,8 @@ export function useSelectedJob({
       if (updatedJob.status === "COMPLETED") {
         if (haveJobResultsExpired(updatedJob)) {
           // Do not request a URL that the backend is required to reject. Keeping
-          // downloadUrls null also removes any links belonging to an older job.
-          setDownloadUrls(null);
+          // downloads null also removes any links belonging to an older job.
+          setDownloads(null);
           onStatusMessage(
             "These audio results have expired and are no longer available.",
           );
@@ -65,7 +64,7 @@ export function useSelectedJob({
             return;
           }
 
-          setDownloadUrls(urls);
+          setDownloads(urls);
           onStatusMessage("Job completed! The separated stems are ready to play.");
         } catch (error) {
           // Apply the same stale-selection guard to error messages. Otherwise an
@@ -115,7 +114,7 @@ export function useSelectedJob({
       // immediately recognize that they no longer own the detail screen.
       selectedJobIdRef.current = selectedJob.id;
       unsubscribeFromJob();
-      setDownloadUrls(null);
+      setDownloads(null);
 
       // Reuse one status path for history clicks, recovered jobs, newly created
       // jobs, cancellation responses, and realtime WebSocket snapshots.
@@ -135,12 +134,12 @@ export function useSelectedJob({
     selectedJobIdRef.current = null;
     unsubscribeFromJob();
     setJob(null);
-    setDownloadUrls(null);
+    setDownloads(null);
   }, [unsubscribeFromJob]);
 
   return {
     clearSelectedJob,
-    downloadUrls,
+    downloads,
     job,
     selectJob,
   };

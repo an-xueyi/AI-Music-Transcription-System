@@ -75,6 +75,13 @@ export type Job = {
   status: JobStatus;
   progress: number;
   result_object_keys: Record<string, string> | null;
+  // Latest worker stage; shown only while the job is active.
+  processing_stage: "SEPARATION" | "TRANSCRIPTION" | null;
+  // Per pitched stem: private MIDI/MusicXML keys and why a file is missing.
+  transcription_results: Record<
+    string,
+    { midi: string | null; musicxml: string | null; error: string | null }
+  > | null;
   error_message: string | null;
   // A terminal job retains private audio until this server-generated time.
   storage_expires_at: string | null;
@@ -90,9 +97,17 @@ export type JobHistoryResponse = {
   jobs: Job[];
 };
 
+// Signed sheet-music links per pitched stem. A file that was not produced has
+// no URL, and error explains why.
+export type TranscriptionDownloads = Record<
+  string,
+  { midi?: string; musicxml?: string; error: string | null }
+>;
+
 export type DownloadUrlsResponse = {
   jobId: string;
   downloadUrls: Record<string, string>;
+  transcriptions: TranscriptionDownloads;
   expiresInSeconds: number;
 };
 

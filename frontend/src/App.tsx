@@ -24,7 +24,7 @@ function App() {
     changePassword,
     currentUser,
     deleteAccount,
-    downloadUrls,
+    downloads,
     isAuthenticating,
     isCancelling,
     isJobHistoryLoading,
@@ -97,7 +97,12 @@ function App() {
         />
       )}
       {/* Playable stems belong directly below the selected job that created them. */}
-      {downloadUrls && <DownloadResults downloadUrls={downloadUrls} />}
+      {downloads && (
+        <DownloadResults
+          downloadUrls={downloads.downloadUrls}
+          transcriptions={downloads.transcriptions}
+        />
+      )}
 
       {/*
         History follows the current job and its results. This keeps the primary

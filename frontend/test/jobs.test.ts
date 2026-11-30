@@ -14,6 +14,8 @@ function createJob(overrides: Partial<Job> = {}): Job {
     status: "COMPLETED",
     progress: 100,
     result_object_keys: { vocals: "results/job/vocals.wav" },
+    processing_stage: null,
+    transcription_results: null,
     error_message: null,
     storage_expires_at: "2999-01-01T00:00:00.000Z",
     storage_deleted_at: null,
