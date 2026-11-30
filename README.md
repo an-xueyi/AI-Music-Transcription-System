@@ -1,8 +1,8 @@
-# Distributed AI Audio Processing System
+# AI Music Transcription System
 
-A distributed web application for separating an uploaded song into vocals, drums, bass, guitar, piano, and other audio stems with Demucs. Large files travel directly from the browser to private S3-compatible object storage, while Kafka and containerized Python workers handle the machine-learning workload independently from the web application.
+A distributed web application that turns an uploaded song into sheet music. Demucs first separates the mix into vocals, drums, bass, guitar, piano, and other stems. Spotify's Basic Pitch then transcribes each pitched stem into MIDI, and music21 converts it to MusicXML that opens in MuseScore. Large files travel directly from the browser to private S3-compatible object storage, while Kafka and containerized Python workers run the machine-learning pipeline independently from the web application.
 
-The interface provides live processing progress, job recovery after a page refresh, cancellation controls, account-based history, and inline playback with temporary download links for completed stems.
+The interface provides live progress for each processing stage, job recovery after a page refresh, cancellation controls, account-based history, inline stem playback, and temporary download links for the stems and their sheet music.
 
 ## Using the Application
 
@@ -12,6 +12,7 @@ The interface provides live processing progress, job recovery after a page refre
 4. Follow the live processing status and percentage.
 5. Cancel an active job when processing is no longer needed.
 6. Play the completed vocals, drums, bass, guitar, piano, and other stems on the page, or download individual WAV files.
+7. Download MIDI or MusicXML sheet music for each pitched stem and open the MusicXML in MuseScore.
 
 Download URLs are temporary. Signed-in users can recover their job history from another browser, while visitors receive an isolated signed browser session. Private uploads and generated stems expire automatically after the configured retention period, while retained job history remains visible to its owner.
 
@@ -23,12 +24,40 @@ Account settings allow a signed-in user to change the password, review active br
 2. The browser uploads the audio file directly to object storage instead of sending the large file through the backend server.
 3. The backend creates a PostgreSQL job and a matching outbox event in one database transaction.
 4. The outbox publisher sends the committed job event to Kafka.
-5. An available Python worker claims the job and runs Demucs stem separation.
+5. An available Python worker claims the job, runs Demucs stem separation, then transcribes the pitched stems into MIDI and MusicXML.
 6. The worker stores progress and result locations in PostgreSQL and publishes status events through Kafka.
 7. A backend replica forwards each update to the correct browser through WebSockets.
-8. After completion, the browser requests temporary signed links for downloading the separated stems.
+8. After completion, the browser requests temporary signed links for downloading the separated stems and their sheet music.
 
 This asynchronous design keeps uploads and machine-learning processing away from ordinary API requests. The frontend can continue responding even when a worker is processing a long audio file or another worker is recovering interrupted work.
+
+## Sheet-Music Transcription
+
+After Demucs finishes and the WAV stems are uploaded, the same worker transcribes every pitched stem (vocals, bass, guitar, piano, other) with Spotify's [Basic Pitch](https://github.com/spotify/basic-pitch). Drums are skipped because they have no stable pitch.
+
+For each stem the worker:
+
+1. Runs Basic Pitch on the WAV and writes `<stem>.mid`.
+2. Converts the MIDI to `<stem>.musicxml` with music21, which quantizes note timing so MuseScore can open it as notation.
+3. Uploads both files next to the stems at `results/<jobId>/`.
+
+Conversion is best-effort. If MusicXML conversion fails, the MIDI is kept and the error is recorded for that stem. A Basic Pitch failure on one stem is also recorded instead of failing the job, because the separated stems are still valid. Storage errors still fail the attempt and use the normal retry path.
+
+Progress and status:
+
+- `processing_stage` is `SEPARATION` until the stems are uploaded, then `TRANSCRIPTION`. Progress uses 15–75 for download, separation, and stem upload, then 75–99 across the transcribed stems.
+- `transcription_results` maps each pitched stem to `{ midi, musicxml, error }` private object keys. It is written together with the `COMPLETED` status.
+- Both columns travel in the existing `job_update` WebSocket message. On completion, `GET /api/jobs/:id/downloads` returns a `transcriptions` object with signed MIDI and MusicXML links and any per-stem error, which the results panel shows under each stem.
+
+Transcription runs in the separation worker, not as a separate Kafka job. The stems are already on that worker's disk, and the existing lease, heartbeat, cancellation, retry, and cleanup logic covers the new stage without another topic, consumer, or job state. Cancellation is checked between stems.
+
+Runtime: Basic Pitch 0.4.0 declares `tensorflow<2.15.1` for Python 3.11+, and that TensorFlow range has no Python 3.12 wheels. The worker image stays on Python 3.12, installs `basic-pitch` with `--no-deps`, and supplies its actual imports plus `onnxruntime` from `requirements-common.txt`. Basic Pitch then runs the ONNX model bundled in its wheel. For a native macOS worker, run the same extra step after installing `requirements-macos.txt`:
+
+```bash
+pip install --no-deps basic-pitch==0.4.0
+```
+
+Mock processing mode produces no audio, so it skips transcription.
 
 ## Architecture
 
@@ -86,6 +115,7 @@ Workers use leases and heartbeats so only one worker owns a job at a time. Kafka
 - Horizontally scalable Kafka consumer workers
 - Idempotent job claims with worker leases and heartbeats
 - Demucs `htdemucs_6s` separation on CPU
+- Basic Pitch MIDI and music21 MusicXML transcription of pitched stems
 - Live segment-based progress through Kafka and WebSockets
 - Cancellable processing with child-process termination
 - WebSocket reconnection with polling fallback
@@ -97,7 +127,7 @@ Workers use leases and heartbeats so only one worker owns a job at a time. Kafka
 
 - Frontend: React, TypeScript, Vite
 - API: Node.js, Express, TypeScript
-- Worker: Python, Demucs, PyTorch
+- Worker: Python, Demucs, PyTorch, Basic Pitch (ONNX Runtime), music21
 - Messaging: Apache Kafka
 - Database: PostgreSQL
 - Object storage: MinIO using the S3 API
@@ -132,6 +162,7 @@ worker/
   processing.py        Audio-processing stages and result uploads
   demucs_process.py    Cancellable Demucs child-process supervision
   demucs_runner.py     Demucs model execution and progress events
+  transcription.py     Basic Pitch MIDI and music21 MusicXML per stem
   database.py          PostgreSQL job and outbox updates
   storage.py           MinIO downloads and result uploads
 ```
